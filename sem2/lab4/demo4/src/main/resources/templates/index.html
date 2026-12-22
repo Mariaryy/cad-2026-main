@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Фитнес-центр</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f0f0f0; margin: 40px; color: #333; }
+        h1 { text-align: center; color: #000000; }
+        .container { max-width: 800px; margin: 0 auto; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: white; padding: 15px; margin-bottom: 10px; border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: flex;
+            align-items: center; justify-content: space-between;
+            border-left: 5px solid #3498db; }
+        .client-info { display: flex; flex-direction: column; }
+        .client-name { font-weight: bold; font-size: 1.1em; color: #2c3e50; }
+        .membership { color: #7f8c8d; font-size: 0.9em; margin-top: 4px; }
+        .meta { color: #95a5a6; font-size: 0.8em; margin-top: 2px; }
+        .status { margin-top: 6px; font-size: 0.85em; font-weight: bold;
+            padding: 2px 8px; border-radius: 12px; display: inline-block;
+            width: fit-content; }
+        .status-unpaid { background-color: #fadbd8; color: #c0392b; }
+        .status-paid { background-color: #d5f5e3; color: #27ae60; }
+        .priority { display: inline-block; padding: 2px 8px; border-radius: 12px;
+            font-size: 0.8em; margin-left: 6px; }
+        .priority-STANDARD { background: #ecf0f1; color: #7f8c8d; }
+        .priority-REGULAR { background: #d6eaf8; color: #2471a3; }
+        .priority-VIP { background: #fdebd0; color: #b9770e; }
+        .actions { display: flex; gap: 10px; align-items: center; }
+        button { cursor: pointer; border: none; padding: 8px 12px; border-radius: 5px;
+            color: white; font-weight: bold; transition: 0.3s; }
+        .btn-pay { background-color: #f39c12; }
+        .btn-pay:hover { background-color: #d68910; }
+        .btn-delete { background-color: #e74c3c; text-decoration: none;
+            padding: 8px 12px; border-radius: 5px; color: white; font-weight: bold; }
+        .btn-delete:hover { background-color: #c0392b; }
+        .add-form { background: white; padding: 20px; border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-top: 30px; }
+        .add-form input[type="text"], .add-form select {
+            width: 100%; padding: 10px; margin: 10px 0;
+            border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .add-form button { background-color: #87CEEB; width: 100%; padding: 12px;
+            font-size: 1em; color: #333; }
+        .add-form button:hover { background-color: #5fa8d3; }
+        .logout-btn { float: right; background: #333; color: white;
+            padding: 5px 10px; text-decoration: none; border-radius: 4px;
+            font-size: 14px; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <a href="/logout" class="logout-btn">Выйти</a>
+
+    <h1>Клиенты Фитнес-Центра</h1>
+
+    <ul>
+        <li th:each="client : ${clients}">
+            <div class="client-info">
+                <span class="client-name" th:text="${client.name}"></span>
+                <span class="membership">
+                    Абонемент: <span th:text="${client.membership}"></span>
+                    <span th:if="${client.plan != null}"
+                          th:text="'(' + ${client.plan.name} + ')'"></span>
+                </span>
+                <span class="meta">
+                    Зарегистрирован: <span th:text="${#temporals.format(client.createdAt, 'dd.MM.yyyy HH:mm')}"></span>
+                    <span class="priority"
+                          th:classappend="${'priority-' + client.priority.name()}"
+                          th:text="${client.priority}"></span>
+                </span>
+                <span class="status"
+                      th:classappend="${client.paid ? 'status-paid' : 'status-unpaid'}"
+                      th:text="${client.paid ? 'Оплачен' : 'Не оплачен'}"></span>
+            </div>
+
+            <div class="actions">
+                <div sec:authorize="hasRole('MODERATOR')">
+                    <form th:action="@{/updatePayment/{id}(id=${client.id})}"
+                          method="post" th:if="${!client.paid}" style="display:inline;">
+                        <input type="hidden" name="paid" value="true">
+                        <button type="submit" class="btn-pay">Оплатить</button>
+                    </form>
+
+                    <a th:href="@{/deleteClient/{id}(id=${client.id})}"
+                       class="btn-delete"
+                       onclick="return confirm('Удалить клиента из базы?');">Удалить</a>
+                </div>
+            </div>
+        </li>
+    </ul>
+
+    <div class="add-form" sec:authorize="hasRole('ADMIN')">
+        <h2>Добавить нового клиента</h2>
+        <form th:action="@{/addClient}" method="post">
+            <input type="text" id="name" name="name"
+                   placeholder="ФИО клиента..." required>
+            <input type="text" id="membership" name="membership"
+                   placeholder="Тип абонемента (например, Годовой)..." required>
+
+            <label for="priority">Приоритет:</label>
+            <select id="priority" name="priority">
+                <option th:each="p : ${priorities}"
+                        th:value="${p}"
+                        th:text="${p}"></option>
+            </select>
+
+            <label for="plan">Тариф:</label>
+            <select id="plan" name="plan">
+                <option value="">— не выбран —</option>
+                <option th:each="pl : ${plans}"
+                        th:value="${pl.id}"
+                        th:text="${pl.name + ' (' + pl.price + ' ₽)'}"></option>
+            </select>
+
+            <button type="submit">Добавить клиента</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>
